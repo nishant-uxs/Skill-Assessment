@@ -13,6 +13,7 @@ This repository extends the REChain real-estate platform with a **permissionless
 | Tests | Foundry · **18 passing** (including 256-run fuzz) |
 | Frontend | Vite + React + **ethers v6** · MetaMask writes · public RPC reads |
 | Walkthrough URL | `/property/demo-walkthrough` |
+| Live frontend | [nishant-uxs.github.io/Skill-Assessment](https://nishant-uxs.github.io/Skill-Assessment/) (GitHub Pages · Vite `dist` only) |
 
 ```mermaid
 flowchart TB
