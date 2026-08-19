@@ -10,10 +10,13 @@ import PropertyAbout from '../components/property-details/PropertyAbout';
 import PropertyAmenities from '../components/property-details/PropertyAmenities';
 import PropertyLocation from '../components/property-details/PropertyLocation';
 import ScheduleViewingCard from '../components/property-details/ScheduleViewingCard';
+import OnChainRegistryCard from '../components/property-details/OnChainRegistryCard';
 import { propertiesAPI } from '../services/api';
 import { useSEO } from '../hooks/useSEO';
 import StructuredData from '../components/common/StructuredData';
 import { formatPrice } from '../utils/formatPrice';
+import { DEMO_BANNER, DEMO_PROPERTY } from '../data/demoProperty';
+import { isPropertyApiUnreachable } from '../web3/errors';
 
 interface PropertyData {
   _id: string;
@@ -37,6 +40,7 @@ const PropertyDetailsPage: React.FC = () => {
   const [property, setProperty] = useState<PropertyData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isDemo, setIsDemo] = useState(false);
 
   // Dynamic SEO based on loaded property
   useSEO({
@@ -52,15 +56,23 @@ const PropertyDetailsPage: React.FC = () => {
       try {
         setLoading(true);
         setError(null);
+        setIsDemo(false);
         const { data } = await propertiesAPI.getById(id);
         if (data.success && data.property) {
           setProperty(data.property);
         } else {
           setError('Property not found');
         }
-      } catch (err: any) {
-        console.error('Failed to fetch property:', err);
-        setError('Failed to load property details. Please try again.');
+      } catch (err: unknown) {
+        if (isPropertyApiUnreachable(err)) {
+          setProperty({ ...DEMO_PROPERTY, _id: id });
+          setIsDemo(true);
+          setError(null);
+        } else {
+          console.error('Failed to fetch property:', err);
+          const status = (err as { response?: { status?: number } })?.response?.status;
+          setError(status === 404 ? 'Property not found' : 'Failed to load property details. Please try again.');
+        }
       } finally {
         setLoading(false);
       }
@@ -152,6 +164,12 @@ const PropertyDetailsPage: React.FC = () => {
       {/* Navigation */}
       <Navbar />
 
+      {isDemo && (
+        <div className="bg-[#FEF3C7] border-b border-[#F59E0B] px-8 py-3">
+          <p className="max-w-[1280px] mx-auto font-manrope text-sm text-[#92400E]">{DEMO_BANNER}</p>
+        </div>
+      )}
+
       {/* Breadcrumb Navigation */}
       <PropertyBreadcrumb
         city={city}
@@ -198,9 +216,14 @@ const PropertyDetailsPage: React.FC = () => {
             </div>
 
             {/* Right Column - Schedule Viewing Sidebar */}
-            <div className="lg:col-span-1">
+            <div className="lg:col-span-1 relative">
               <ScheduleViewingCard
                 property={{ name: property.title, id: property._id }}
+              />
+              <OnChainRegistryCard
+                listingId={id ?? property._id}
+                location={property.location}
+                price={property.price}
               />
             </div>
           </div>

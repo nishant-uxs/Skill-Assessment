@@ -3,6 +3,12 @@
 # ==========================================
 
 
+# Environment files (never commit keys)
+.env
+.env.local
+**/.env
+**/.env.local
+
 # API Keys and secrets (Additional protection)
 **/secrets/
 **/.secrets/

@@ -1,4 +1,134 @@
-# REChain - AI-Powered Full-Stack Real Estate Platform
+# Block Sherpa — Smart Contract Assessment (REChain)
+
+**Candidate:** Nishant · **Track:** Smart Contract Intern · **Network:** Polygon Amoy (`80002`)
+
+This repository extends the REChain real-estate platform with a **permissionless on-chain property registry**. The Solidity contract, Foundry tests, and a **frontend-only** ethers v6 integration are the assessment deliverable. The Express backend is **not required** to walk through registration.
+
+| Item | Value |
+| :--- | :--- |
+| Contract | [`PropertyRegistry`](contracts/src/PropertyRegistry.sol) |
+| Address | [`0x1D03952E67Af75D4E0a57aaf3f3808f5544DAbe7`](https://amoy.polygonscan.com/address/0x1D03952E67Af75D4E0a57aaf3f3808f5544DAbe7) |
+| Chain | Polygon Amoy · chain ID **80002** |
+| Compiler | solc **0.8.24** · optimizer **200** runs · no via-IR |
+| Tests | Foundry · **18 passing** (including 256-run fuzz) |
+| Frontend | Vite + React + **ethers v6** · MetaMask writes · public RPC reads |
+| Walkthrough URL | `/property/demo-walkthrough` |
+
+```mermaid
+flowchart TB
+    subgraph Browser["Browser (Vite SPA)"]
+        PD["Property details<br/>/property/:id"]
+        CARD["OnChainRegistryCard"]
+        MAP["localStorage mapping<br/>listingId → propertyId"]
+        PD --> CARD
+        CARD --> MAP
+    end
+
+    subgraph Wallet["Writes"]
+        MM["MetaMask<br/>must be chain 80002"]
+    end
+
+    subgraph Reads["Reads"]
+        RPC["Public Amoy RPC<br/>polygon-amoy-bor-rpc.publicnode.com"]
+    end
+
+    subgraph Chain["Polygon Amoy"]
+        REG["PropertyRegistry<br/>0x1D03952E67Af75D4E0a57aaf3f3808f5544DAbe7"]
+    end
+
+    CARD -->|eth_sendTransaction<br/>registerProperty / transferOwnership| MM
+    MM --> REG
+    CARD -->|eth_call getProperty / propertyCount| RPC
+    RPC --> REG
+
+    style REG fill:#7C3AED,color:#fff
+    style CARD fill:#10B981,color:#fff
+    style MM fill:#F59E0B
+```
+
+## Why this design
+
+- **Sequential `uint256` IDs** — `registerProperty(string,uint256)` cannot take a Mongo ObjectId. The contract issues `1, 2, 3, …`. Listing-to-chain mapping lives in the client (`localStorage` key `REChain_registry_v1`).
+- **Permissionless register** — anyone who pays gas becomes `msg.sender` owner. No admin role, no OpenZeppelin.
+- **Event is source of truth** — `propertyId` is taken from `PropertyRegistered` on the mined receipt, not from a guessed counter.
+- **No `VITE_REGISTRY_ADDRESS`** — the Amoy address is a public constant in `frontend/src/web3/deployment.ts`.
+- **No private keys in the frontend** — reads use a public RPC; writes go through MetaMask only.
+- **Backend optional** — if the listings API is unreachable, the details page shows a **local demo listing** so the registry card still works. HTTP 404 is “not found”, not the demo.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant UI as OnChainRegistryCard
+    participant MM as MetaMask
+    participant Amoy as PropertyRegistry
+    participant LS as localStorage
+
+    User->>UI: Connect wallet
+    UI->>MM: eth_requestAccounts + getNetwork
+    MM-->>UI: chainId must be 80002
+    User->>UI: Register property
+    UI->>MM: sendTransaction registerProperty(location, price)
+    MM->>Amoy: tx
+    Amoy-->>MM: PropertyRegistered(propertyId, …)
+    MM-->>UI: receipt
+    UI->>UI: parse PropertyRegistered for propertyId
+    UI->>LS: save listingId → propertyId
+    UI->>Amoy: getProperty(propertyId) via public RPC
+    Amoy-->>UI: address, owner, price
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> Unregistered: no mapping for this listing
+    Unregistered --> Pending: user submits register tx
+    Pending --> Registered: PropertyRegistered parsed
+    Registered --> TransferPrompt: owner connected
+    TransferPrompt --> Registered: OwnershipTransferred
+    Registered --> Unregistered: InvalidPropertyId / bad id
+    note right of Unregistered
+        RPC timeouts do not
+        wipe the mapping
+    end note
+```
+
+## Quick start (assessment)
+
+**Do not start the backend** for the registry walkthrough.
+
+```bash
+# Solidity
+cd contracts
+forge install foundry-rs/forge-std   # first clone only
+forge test
+
+# Frontend only
+cd ../frontend
+npm install
+npm run dev
+# open http://localhost:5173/property/demo-walkthrough
+```
+
+1. Connect MetaMask on **Polygon Amoy** (the UI can prompt `wallet_addEthereumChain`).
+2. Register the demo listing (price is the listing integer — **not** `parseEther`).
+3. Confirm the on-chain owner and price; transfer is available to the current owner.
+
+**Secrets:** copy `contracts/.env.example` → `contracts/.env` for Foundry scripts only. **Never commit `.env`.** The frontend must not receive a deployer key.
+
+## Contract surface
+
+| Function / event | Role |
+| :--- | :--- |
+| `registerProperty(string memory, uint256) → uint256` | Stores street string + price; owner = `msg.sender`; emits `PropertyRegistered` |
+| `transferOwnership(uint256, address)` | Current owner only; emits `OwnershipTransferred` |
+| `getProperty(uint256)` | Returns stored fields; reverts `InvalidPropertyId` |
+| `propertyCount()` | Highest issued id |
+
+Design notes (sequential IDs, `exists`, `string` location): [`contracts/README.md`](contracts/README.md).
+
+---
+
+# REChain — original platform README
 
 *A production-ready real estate platform with AI-powered property search, admin dashboard, and automated scraping — designed as a technical assessment for engineering candidates*
 
@@ -406,10 +536,11 @@ npm run dev   # Starts admin panel on http://localhost:5174
 <br/>
 
 ```text
-Real-Estate-Website/
-├── frontend/          → User-facing website (React + TypeScript + Vite)
+Skill-Assessment/
+├── contracts/         → Foundry: PropertyRegistry, tests, Amoy deployment metadata
+├── frontend/          → User-facing website (React + TypeScript + Vite + ethers)
 ├── admin/             → Admin dashboard (React + Vite)
-├── backend/           → REST API server (Node.js + Express)
+├── backend/           → REST API server (not required for the registry walkthrough)
 ├── Image/             → README screenshots
 └── .github/           → Issue templates, PR template, CODEOWNERS
 ```
@@ -422,7 +553,8 @@ Real-Estate-Website/
 │   ├── common/            → Navbar, Footer, SEO, PageTransition
 │   ├── home/              → Homepage sections
 │   ├── properties/        → Filter sidebar, property cards
-│   ├── property-details/  → Gallery, amenities, booking form
+│   ├── property-details/  → Gallery, amenities, booking form, OnChainRegistryCard
+├── web3/                  → ABI, Amoy constants, registry helpers, listing map
 │   ├── about/             → About page sections
 │   └── contact/           → Contact page sections
 ├── contexts/              → AuthContext (JWT state management)
@@ -467,6 +599,7 @@ Real-Estate-Website/
 | backend/ | npm start | Start production server |
 | frontend/ | npm run dev | Start Vite dev server |
 | frontend/ | npm run build | Production build |
+| contracts/ | forge test | Run PropertyRegistry Foundry tests |
 | admin/ | npm run dev | Start Vite dev server |
 | admin/ | npm run build | Production build |
 

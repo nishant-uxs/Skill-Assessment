@@ -125,7 +125,7 @@ const BUILD_OPTIMIZATION = {
   assetsInlineLimit: 4096,
   sourcemap: process.env.NODE_ENV === 'development',
   minify: process.env.VITE_MINIFY !== 'false',
-  target: 'es2015',
+  target: 'es2020',
   chunkSizeWarningLimit: 500,
   rollupOptions: {
     output: {
@@ -197,7 +197,7 @@ export default defineConfig({
   optimizeDeps: DEPENDENCY_OPTIMIZATION,
 
   esbuild: {
-    target: 'es2015',
+    target: 'es2020',
   },
 
   assetsInclude: ['**/*.svg', '**/*.csv'],
